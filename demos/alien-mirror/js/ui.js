@@ -11,9 +11,6 @@ class UIManager {
     this.leaderboardKey = 'optics_leaderboard_records_v2';
 
     this.cacheDOMElements();
-    if (window.SplashGuide) {
-      window.splashGuide = new window.SplashGuide();
-    }
     this.setupEventListeners();
     this.initStartModal();
   }
@@ -50,10 +47,10 @@ class UIManager {
       });
     }
 
-    // 1b. Reopen Science Guide / How to Play
+    // 1b. Reopen How to Play guide
     if (this.btnHelp) {
       this.btnHelp.addEventListener('click', () => {
-        this.openSplashGuide({ resetForNewPilot: false, startStep: 1 });
+        this.openSplashGuide({ resetForNewPilot: false });
       });
     }
 
@@ -113,7 +110,7 @@ class UIManager {
         if (this.victoryModal) {
           this.victoryModal.classList.add('hidden');
         }
-        this.openSplashGuide({ resetForNewPilot: true, startStep: 1 });
+        this.openSplashGuide({ resetForNewPilot: true });
       });
     }
   }
@@ -124,17 +121,14 @@ class UIManager {
     }
   }
 
-  openSplashGuide({ resetForNewPilot = false, startStep = 1 } = {}) {
+  openSplashGuide({ resetForNewPilot = false } = {}) {
     if (resetForNewPilot) {
       this.hasGameStarted = false;
       if (window.game) {
         window.game.resetGame();
       }
-      if (window.splashGuide) {
-        window.splashGuide.resetDemo();
-      }
       if (this.btnStartGame) {
-        this.btnStartGame.textContent = 'START MISSION 🚀';
+        this.btnStartGame.textContent = 'PLAY! 🚀';
       }
       if (this.btnCloseSplash) {
         this.btnCloseSplash.classList.add('hidden');
@@ -147,7 +141,7 @@ class UIManager {
         document.exitPointerLock();
       }
       if (this.btnStartGame) {
-        this.btnStartGame.textContent = 'RESUME MISSION 🚀';
+        this.btnStartGame.textContent = 'RESUME 🚀';
       }
       if (this.btnCloseSplash) {
         this.btnCloseSplash.classList.remove('hidden');
@@ -159,8 +153,18 @@ class UIManager {
     }
     this.isModalOpen = true;
 
-    if (window.splashGuide) {
-      window.splashGuide.goToStep(startStep);
+    const splashBody = document.querySelector('.splash-body');
+    if (splashBody) {
+      splashBody.scrollTop = 0;
+    }
+
+    if (resetForNewPilot && this.playerNameInput) {
+      setTimeout(() => {
+        if (this.isModalOpen && this.playerNameInput) {
+          this.playerNameInput.focus();
+          this.playerNameInput.select();
+        }
+      }, 50);
     }
   }
 

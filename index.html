@@ -83,9 +83,15 @@
             flex-shrink: 0;
         }
 
+        .search-input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
         .search-box input {
             width: 100%;
-            padding: 8px 12px;
+            padding: 8px 30px 8px 12px;
             background: var(--bg-dark);
             border: 1px solid var(--border-color);
             border-radius: 6px;
@@ -98,31 +104,149 @@
             border-color: var(--accent-color);
         }
 
+        #search-clear {
+            position: absolute;
+            right: 6px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            background: transparent;
+            border: none;
+            border-radius: 4px;
+            color: var(--text-muted);
+            font-size: 0.78rem;
+            cursor: pointer;
+            line-height: 1;
+            transition: color 0.15s ease, background 0.15s ease;
+        }
+
+        #search-clear:hover {
+            color: var(--text-main);
+            background: var(--hover-bg);
+        }
+
         .nav-list {
             flex: 1;
             overflow-y: auto;
-            padding: 12px 16px;
+            padding: 10px 12px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--hover-bg) transparent;
         }
 
-        .category-title {
-            font-size: 0.75rem;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: var(--text-muted);
-            margin: 16px 8px 6px 8px;
+        .category-group {
+            margin-bottom: 6px;
+        }
+
+        .category-header {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 9px 10px;
+            background: rgba(15, 23, 42, 0.35);
+            border: 1px solid transparent;
+            border-radius: 8px;
+            color: var(--text-main);
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.3px;
+            cursor: pointer;
+            text-align: left;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .category-header:hover {
+            background: var(--hover-bg);
+        }
+
+        .category-group.has-active .category-header {
+            border-color: rgba(59, 130, 246, 0.45);
+            background: rgba(59, 130, 246, 0.12);
+        }
+
+        .category-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
             white-space: nowrap;
+        }
+
+        .category-meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .category-count {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            background: rgba(255, 255, 255, 0.08);
+            padding: 1px 7px;
+            border-radius: 999px;
+            line-height: 1.5;
+        }
+
+        .category-chevron {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            transition: transform 0.2s ease;
+            display: inline-block;
+        }
+
+        .category-group.collapsed:not(.search-expanded) .category-chevron {
+            transform: rotate(-90deg);
+        }
+
+        .category-items {
+            margin: 4px 0 6px 10px;
+            padding-left: 8px;
+            border-left: 1px solid var(--border-color);
+        }
+
+        .category-group.collapsed:not(.search-expanded) .category-items {
+            display: none;
+        }
+
+        .tool-subgroup {
+            margin-bottom: 6px;
+        }
+
+        .tool-subgroup:last-child {
+            margin-bottom: 0;
+        }
+
+        .subgroup-title {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-muted);
+            opacity: 0.8;
+            padding: 6px 8px 3px 8px;
+            white-space: nowrap;
+        }
+
+        .tool-subgroup:first-child .subgroup-title {
+            padding-top: 2px;
         }
 
         .tool-link {
             display: flex;
             align-items: center;
-            gap: 10px;
-            padding: 10px 12px;
+            gap: 9px;
+            padding: 8px 10px;
             color: var(--text-main);
             text-decoration: none;
             border-radius: 6px;
-            font-size: 0.95rem;
-            line-height: 1.35;
+            font-size: 0.88rem;
+            line-height: 1.3;
             transition: background 0.2s ease;
             margin-bottom: 2px;
             cursor: pointer;
@@ -141,6 +265,14 @@
         .tool-link.active {
             background-color: var(--accent-color);
             font-weight: 600;
+        }
+
+        #no-results {
+            display: none;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            padding: 20px 12px;
         }
 
         /* --- MAIN CONTENT --- */
@@ -315,85 +447,139 @@
             </div>
 
             <div class="search-box">
-                <input type="text" id="search-input" placeholder="Search tools..." onkeyup="filterTools()" />
+                <div class="search-input-wrap">
+                    <input type="text" id="search-input" placeholder="Search tools..." oninput="filterTools()" />
+                    <button type="button" id="search-clear" onclick="clearSearch()" title="Clear search" aria-label="Clear search">✕</button>
+                </div>
             </div>
 
             <nav class="nav-list" id="nav-list">
-                <div class="category-title">Competition</div>
-                <a class="tool-link" onclick="loadTool('competition/Tourney.html', 'Live Tournament Bracket', this)">
-                    <span>🏆</span> Tournament Bracket
-                </a>
-                <a class="tool-link" onclick="loadTool('competition/tracker_shark/tracker_shark.html', 'Lives Tracker', this)">
-                    <span>❤️</span> Lives Tracker 🦈🌋🌀
-                </a>
+                <div class="category-group" data-category-id="english" data-category="English" data-keywords="grammar vocabulary literacy writing games">
+                    <button type="button" class="category-header" aria-expanded="true" onclick="toggleCategory(this)">
+                        <span class="category-label"><span>📖</span> English</span>
+                        <span class="category-meta">
+                            <span class="category-count">7</span>
+                            <span class="category-chevron">▾</span>
+                        </span>
+                    </button>
+                    <div class="category-items">
+                        <a class="tool-link" onclick="loadTool('games/proper-nouns.html', 'English - Proper Nouns', this)">
+                            <span>🏷️</span> Proper Nouns
+                        </a>
+                        <a class="tool-link" onclick="loadTool('games/pile-sort/pile-sort.html', 'English - Pronouns - He or She?', this)">
+                            <span>📦</span> Pronouns: He or She?
+                        </a>
+                        <a class="tool-link" onclick="loadTool('games/parts-of-speech/parts-of-speech_win.html', 'English - Parts of Speech', this)">
+                            <span>✍️</span> Parts of Speech
+                        </a>
+                        <a class="tool-link" onclick="loadTool('games/synonyms-odd-one-out.html', 'English - Synonyms (Odd One Out)', this)">
+                            <span>🦕</span> Synonyms (Odd One Out)
+                        </a>
+                        <a class="tool-link" onclick="loadTool('games/sentence-workbench/index.html', 'English - Sentence Workbench', this)">
+                            <span>🔤</span> Sentence Workbench
+                        </a>
+                        <a class="tool-link" onclick="loadTool('games/instructions-ordering.html', 'English - Instructions Ordering', this)">
+                            <span>📋</span> Instructions Ordering
+                        </a>
+                        <a class="tool-link" data-keywords="instructions communication directions" onclick="loadTool('games/instructions/index.html', 'English - Blind Rover', this)">
+                            <span>🤖</span> Blind Rover
+                        </a>
+                    </div>
+                </div>
 
-                <div class="category-title">Games</div>
-                <a class="tool-link" onclick="loadTool('games/proper-nouns.html', 'English - Proper Nouns', this)">
-                    <span>🏷️</span> English - Proper Nouns
-                </a>
-                <a class="tool-link" onclick="loadTool('games/jeopardy/jeopardy.html', 'Team Trivia Board', this)">
-                    <span>🏺</span> Team Trivia Board
-                </a>
-                <a class="tool-link" onclick="loadTool('games/pile-sort/pile-sort.html', 'Pronouns - He or She ?', this)">
-                    <span>📦</span> Pronouns - He or She ?
-                </a>
-                <a class="tool-link" onclick="loadTool('games/parts-of-speech/parts-of-speech_win.html', 'English - Parts of Speech', this)">
-                    <span>✍️</span> English - Parts of Speech
-                </a>
-                <a class="tool-link" onclick="loadTool('games/instructions/index.html', 'English - Blind Rover', this)">
-                    <span>🤖</span> English - Blind Rover
-                </a>
-                <a class="tool-link" onclick="loadTool('games/instructions-ordering.html', 'English - Instructions Ordering', this)">
-                    <span>📋</span> English - Instructions Ordering
-                </a>
-                <a class="tool-link" onclick="loadTool('games/sentence-workbench/index.html', 'English - Sentence Workbench', this)">
-                    <span>🔤</span> English - Sentence Workbench
-                </a>
-                <a class="tool-link" onclick="loadTool('games/synonyms-odd-one-out.html', 'English - Synonyms (Odd One Out)', this)">
-                    <span>🦕</span> English - Synonyms (Odd One Out)
-                </a>
+                <div class="category-group" data-category-id="geography" data-category="Geography" data-keywords="earth geology disasters demos">
+                    <button type="button" class="category-header" aria-expanded="true" onclick="toggleCategory(this)">
+                        <span class="category-label"><span>🌍</span> Geography</span>
+                        <span class="category-meta">
+                            <span class="category-count">4</span>
+                            <span class="category-chevron">▾</span>
+                        </span>
+                    </button>
+                    <div class="category-items">
+                        <a class="tool-link" onclick="loadTool('demos/earth-layers/index.html', 'Geography - Earth Layers Explorer', this)">
+                            <span>🌍</span> Earth Layers Explorer
+                        </a>
+                        <a class="tool-link" onclick="loadTool('demos/volcano_simulator/index.html', 'Geography - Volcano Sim', this)">
+                            <span>🌋</span> Volcano Sim
+                        </a>
+                        <a class="tool-link" onclick="loadTool('demos/earthquake-lab/index.html', 'Geography - Earthquake Lab', this)">
+                            <span>🏚️</span> Earthquake Lab
+                        </a>
+                        <a class="tool-link" onclick="loadTool('TsunamiLab/tsunami-lab.html', 'Geography - Tsunami Lab', this)">
+                            <span>🌊</span> Tsunami Lab
+                        </a>
+                    </div>
+                </div>
 
-                <div class="category-title">Demos</div>
-                <a class="tool-link" onclick="loadTool('demos/alien-mirror/index.html', 'Science - Reflections - Alien Mirrors', this)">
-                    <span>🪞</span> Science - Reflections - Alien Mirrors
-                </a>
-                <a class="tool-link" onclick="loadTool('demos/shadow-demo/index.html', 'Science - Shadows - Time & Shadows', this)">
-                    <span>☀️</span> Science - Shadows - Time & Shadows
-                </a>
-                <a class="tool-link" onclick="loadTool('building materials/natural_vs_manmade.html', 'Science - Building Materials - Natural vs Man-made', this)">
-                    <span>🧱</span> Science - Building Materials - Natural vs Man-made
-                </a>
-                <a class="tool-link" onclick="loadTool('demos/earth-layers/index.html', 'Geography - Earth Layers Explorer', this)">
-                    <span>🌍</span> Geography - Earth Layers Explorer
-                </a>
-                <a class="tool-link" onclick="loadTool('demos/volcano_simulator/index.html', 'Geography - Volcano Sim', this)">
-                    <span>🌋</span> Geography - Volcano Sim
-                </a>
-                <a class="tool-link" onclick="loadTool('demos/earthquake-lab/index.html', 'Geography - Earthquake Lab', this)">
-                    <span>🏚️</span> Geography - Earthquake Lab
-                </a>
-                <a class="tool-link" onclick="loadTool('TsunamiLab/tsunami-lab.html', 'Geography - Tsunami Lab', this)">
-                    <span>🌊</span> Geography - Tsunami Lab
-                </a>
+                <div class="category-group" data-category-id="science" data-category="Science" data-keywords="physics light optics materials demos">
+                    <button type="button" class="category-header" aria-expanded="true" onclick="toggleCategory(this)">
+                        <span class="category-label"><span>🔬</span> Science</span>
+                        <span class="category-meta">
+                            <span class="category-count">3</span>
+                            <span class="category-chevron">▾</span>
+                        </span>
+                    </button>
+                    <div class="category-items">
+                        <a class="tool-link" onclick="loadTool('demos/alien-mirror/index.html', 'Science - Reflections - Alien Mirrors', this)">
+                            <span>🪞</span> Reflections: Alien Mirrors
+                        </a>
+                        <a class="tool-link" onclick="loadTool('demos/shadow-demo/index.html', 'Science - Shadows - Time & Shadows', this)">
+                            <span>☀️</span> Shadows: Time & Shadows
+                        </a>
+                        <a class="tool-link" data-keywords="building materials" onclick="loadTool('building materials/natural_vs_manmade.html', 'Science - Building Materials - Natural vs Man-made', this)">
+                            <span>🧱</span> Natural vs Man-made
+                        </a>
+                    </div>
+                </div>
 
-                <div class="category-title">Timers</div>
-                <a class="tool-link" onclick="loadTool('timers/multi-timer.html', 'Multi-Timer', this)">
-                    <span>⏱️</span> Multi-Timer
-                </a>
+                <div class="category-group" data-category-id="class-tools" data-category="Class Tools" data-keywords="classroom management utilities">
+                    <button type="button" class="category-header" aria-expanded="true" onclick="toggleCategory(this)">
+                        <span class="category-label"><span>🧰</span> Class Tools</span>
+                        <span class="category-meta">
+                            <span class="category-count">8</span>
+                            <span class="category-chevron">▾</span>
+                        </span>
+                    </button>
+                    <div class="category-items">
+                        <div class="tool-subgroup" data-subgroup-keywords="pickers randomizer students">
+                            <div class="subgroup-title">Pickers & Duties</div>
+                            <a class="tool-link" onclick="loadTool('pickers/wheel/wheel.html', 'Name Wheel', this)">
+                                <span>🎡</span> Name Wheel
+                            </a>
+                            <a class="tool-link" data-keywords="name picker" onclick="loadTool('pickers/picker.html', 'Desk Picker', this)">
+                                <span>🎯</span> Desk Picker
+                            </a>
+                            <a class="tool-link" onclick="loadTool('pickers/bingo-blower/picker_bingo-blower.html', 'Bingo Blower', this)">
+                                <span>🎱</span> Bingo Blower
+                            </a>
+                            <a class="tool-link" onclick="loadTool('pickers/class-duties/class_duties.html', 'Class Duties', this)">
+                                <span>👥</span> Class Duties
+                            </a>
+                        </div>
 
-                <div class="category-title">Pickers</div>
-                <a class="tool-link" onclick="loadTool('pickers/wheel/wheel.html', 'Name Wheel', this)">
-                    <span>🎡</span> Name Wheel
-                </a>
-                <a class="tool-link" onclick="loadTool('pickers/picker.html', 'Name Picker', this)">
-                    <span>🎯</span> Desk Picker
-                </a>
-                <a class="tool-link" onclick="loadTool('pickers/bingo-blower/picker_bingo-blower.html', 'Bingo Blower', this)">
-                    <span>🎱</span> Bingo Blower
-                </a>
-                <a class="tool-link" onclick="loadTool('pickers/class-duties/class_duties.html', 'Class Duties', this)">
-                    <span>👥</span> Class Duties
-                </a>
+                        <div class="tool-subgroup" data-subgroup-keywords="timers countdown clock">
+                            <div class="subgroup-title">Timers</div>
+                            <a class="tool-link" onclick="loadTool('timers/multi-timer.html', 'Multi-Timer', this)">
+                                <span>⏱️</span> Multi-Timer
+                            </a>
+                        </div>
+
+                        <div class="tool-subgroup" data-subgroup-keywords="competition games scoreboard trivia jeopardy">
+                            <div class="subgroup-title">Competition & Games</div>
+                            <a class="tool-link" onclick="loadTool('competition/Tourney.html', 'Live Tournament Bracket', this)">
+                                <span>🏆</span> Tournament Bracket
+                            </a>
+                            <a class="tool-link" onclick="loadTool('competition/tracker_shark/tracker_shark.html', 'Lives Tracker', this)">
+                                <span>❤️</span> Lives Tracker 🦈🌋🌀
+                            </a>
+                            <a class="tool-link" data-keywords="jeopardy quiz" onclick="loadTool('games/jeopardy/jeopardy.html', 'Team Trivia Board', this)">
+                                <span>🏺</span> Team Trivia Board
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="no-results">No matching tools found</div>
             </nav>
         </aside>
 
@@ -482,6 +668,85 @@
             }
         }
 
+        // --- Collapsible Category Management ---
+        const CATEGORY_STORAGE_KEY = 'sidebar_open_categories';
+        let openCategories = new Set();
+
+        function applyCategoryStates() {
+            document.querySelectorAll('.category-group').forEach(group => {
+                const id = group.dataset.categoryId;
+                const isOpen = openCategories.has(id);
+                group.classList.toggle('collapsed', !isOpen);
+                const header = group.querySelector('.category-header');
+                if (header) {
+                    header.setAttribute('aria-expanded', String(isOpen));
+                }
+            });
+        }
+
+        function saveCategoryStates() {
+            try {
+                localStorage.setItem(CATEGORY_STORAGE_KEY, JSON.stringify(Array.from(openCategories)));
+            } catch (e) {
+                // Ignore storage errors
+            }
+        }
+
+        function initCategories() {
+            const groups = document.querySelectorAll('.category-group');
+            const validIds = new Set();
+
+            groups.forEach(group => {
+                const id = group.dataset.categoryId;
+                if (id) validIds.add(id);
+
+                const total = group.querySelectorAll('.tool-link').length;
+                group.dataset.totalCount = String(total);
+                const countEl = group.querySelector('.category-count');
+                if (countEl) {
+                    countEl.textContent = String(total);
+                }
+            });
+
+            try {
+                const saved = JSON.parse(localStorage.getItem(CATEGORY_STORAGE_KEY) || '[]');
+                if (Array.isArray(saved)) {
+                    openCategories = new Set(saved.filter(id => validIds.has(id)));
+                }
+            } catch (e) {
+                openCategories = new Set();
+            }
+
+            applyCategoryStates();
+        }
+
+        function toggleCategory(headerBtn) {
+            const group = headerBtn.closest('.category-group');
+            if (!group) return;
+
+            const searchInput = document.getElementById('search-input');
+            const isSearching = searchInput && searchInput.value.trim().length > 0;
+
+            if (isSearching) {
+                const isCurrentlyOpen = group.classList.contains('search-expanded') || !group.classList.contains('collapsed');
+                group.classList.toggle('search-expanded', !isCurrentlyOpen);
+                group.classList.toggle('collapsed', isCurrentlyOpen);
+                headerBtn.setAttribute('aria-expanded', String(!isCurrentlyOpen));
+                return;
+            }
+
+            const id = group.dataset.categoryId;
+            if (!id) return;
+
+            if (openCategories.has(id)) {
+                openCategories.delete(id);
+            } else {
+                openCategories.add(id);
+            }
+            applyCategoryStates();
+            saveCategoryStates();
+        }
+
         let currentToolUrl = '';
 
         // --- Load a tool into the iframe and sync URL ---
@@ -496,6 +761,18 @@
             const links = document.querySelectorAll('.tool-link');
             links.forEach(link => link.classList.remove('active'));
             if (element) element.classList.add('active');
+
+            const activeGroup = element ? element.closest('.category-group') : null;
+            document.querySelectorAll('.category-group').forEach(group => {
+                group.classList.toggle('has-active', group === activeGroup);
+            });
+            if (activeGroup && activeGroup.dataset.categoryId) {
+                openCategories.add(activeGroup.dataset.categoryId);
+                const searchInput = document.getElementById('search-input');
+                if (!searchInput || !searchInput.value.trim()) {
+                    applyCategoryStates();
+                }
+            }
 
             // Synchronize with the browser address bar without reloading
             if (historyMode === true) {
@@ -565,8 +842,8 @@
             });
             if (match) return match;
 
-            // 4. Text title match (e.g. "Proper Nouns")
-            match = links.find(link => link.innerText.toLowerCase().includes(clean));
+            // 4. Text title match (e.g. "Proper Nouns" or legacy "English - Proper Nouns" / "Name Picker")
+            match = links.find(link => (link.innerText + ' ' + (link.getAttribute('onclick') || '')).toLowerCase().includes(clean));
             return match || null;
         }
 
@@ -596,12 +873,93 @@
 
         // --- Search filter ---
         function filterTools() {
-            const query = document.getElementById('search-input').value.toLowerCase();
-            const links = document.querySelectorAll('.tool-link');
-            links.forEach(link => {
-                const text = (link.innerText + ' ' + (link.getAttribute('onclick') || '')).toLowerCase();
-                link.style.display = text.includes(query) ? 'flex' : 'none';
+            const input = document.getElementById('search-input');
+            const clearBtn = document.getElementById('search-clear');
+            const query = input.value.trim().toLowerCase();
+
+            if (clearBtn) {
+                clearBtn.style.display = query ? 'flex' : 'none';
+            }
+
+            const groups = document.querySelectorAll('.category-group');
+            let totalVisible = 0;
+
+            groups.forEach(group => {
+                const catName = (group.dataset.category || '').toLowerCase();
+                const catKeywords = (group.dataset.keywords || '').toLowerCase();
+                const links = group.querySelectorAll('.tool-link');
+                let groupMatches = 0;
+
+                links.forEach(link => {
+                    const subgroup = link.closest('.tool-subgroup');
+                    const subTitle = subgroup ? (subgroup.querySelector('.subgroup-title')?.innerText || '').toLowerCase() : '';
+                    const subKeywords = subgroup ? (subgroup.dataset.subgroupKeywords || '').toLowerCase() : '';
+                    const linkKeywords = (link.dataset.keywords || '').toLowerCase();
+
+                    const searchableText = [
+                        link.innerText,
+                        link.getAttribute('onclick') || '',
+                        linkKeywords,
+                        subTitle,
+                        subKeywords,
+                        catName,
+                        catKeywords
+                    ].join(' ').toLowerCase();
+
+                    const isMatch = !query || searchableText.includes(query);
+                    link.style.display = isMatch ? 'flex' : 'none';
+                    if (isMatch) {
+                        groupMatches++;
+                    }
+                });
+
+                group.querySelectorAll('.tool-subgroup').forEach(subgroup => {
+                    const hasVisibleLink = Array.from(subgroup.querySelectorAll('.tool-link'))
+                        .some(link => link.style.display !== 'none');
+                    subgroup.style.display = hasVisibleLink ? '' : 'none';
+                });
+
+                const countEl = group.querySelector('.category-count');
+                if (countEl) {
+                    countEl.textContent = query ? String(groupMatches) : (group.dataset.totalCount || String(links.length));
+                }
+
+                const header = group.querySelector('.category-header');
+                if (query) {
+                    if (groupMatches > 0) {
+                        group.style.display = '';
+                        group.classList.add('search-expanded');
+                        group.classList.remove('collapsed');
+                        if (header) header.setAttribute('aria-expanded', 'true');
+                    } else {
+                        group.style.display = 'none';
+                        group.classList.remove('search-expanded');
+                    }
+                } else {
+                    group.style.display = '';
+                    group.classList.remove('search-expanded');
+                }
+
+                totalVisible += groupMatches;
             });
+
+            if (!query) {
+                applyCategoryStates();
+            }
+
+            const noResults = document.getElementById('no-results');
+            if (noResults) {
+                noResults.style.display = (query && totalVisible === 0) ? 'block' : 'none';
+            }
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('search-input');
+            if (input) {
+                input.value = '';
+                filterTools();
+                input.focus();
+            }
         }
 
         // --- Roster modal ---
@@ -685,6 +1043,7 @@
                 document.getElementById('class-selector').value = savedClass;
             }
 
+            initCategories();
             loadToolFromUrl(true);
             setupAutoCollapse();
         }
