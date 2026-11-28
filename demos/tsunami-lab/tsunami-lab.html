@@ -645,7 +645,9 @@ const skyMat = new THREE.ShaderMaterial({
     }
   `,
 });
-scene.add(new THREE.Mesh(skyGeo, skyMat));
+const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+skyMesh.frustumCulled = false;
+scene.add(skyMesh);
 
 // Procedural HDR Environment Map (gives realistic sky/sun reflections on ocean, glass & cars!)
 {
@@ -659,7 +661,7 @@ scene.add(new THREE.Mesh(skyGeo, skyMat));
 }
 
 const baseFov = (innerWidth / innerHeight) < 1.35 ? 52 : 45;
-const camera = new THREE.PerspectiveCamera(baseFov, innerWidth / innerHeight, 0.15, 260);
+const camera = new THREE.PerspectiveCamera(baseFov, innerWidth / innerHeight, 0.15, 500);
 camera.position.set(-9.5, 24.5, 48.5);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -5630,6 +5632,7 @@ function animate(now) {
   const camDist = camera.position.distanceTo(controls.target);
   audio.update(realDt, currentWaveActivity, currentCrashIntensity, camDist, cameraSubmerge);
 
+  skyMesh.position.copy(camera.position);
   composer.render();
   if (labelFadeTimer > 0) labelFadeTimer = Math.max(0, labelFadeTimer - realDt);
   if (showLabels || pushLabelVis || drawbackLabelVis || labelFadeTimer > 0) {
