@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Tornado Lab · 3D Supercell &amp; Town Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="stage"></div>
+<div id="labels"></div>
+
+<!-- Top Mode Switch & Camera Presets (timeline removed for clean view) -->
+<div id="topHud">
+  <div id="topControlsRow">
+    <div id="modeSwitch" role="group" aria-label="Interaction Mode">
+      <button class="modeBtn on" data-mode="camera" title="Orbit, pan, and zoom the 3D view">🎥 Camera</button>
+      <button class="modeBtn" data-mode="place" title="Open Build inventory to place or erase items">🔨 Build</button>
+      <button class="modeBtn" data-mode="draw" title="Draw the tornado path on the ground">✏️ Draw Path</button>
+    </div>
+
+    <div id="camBar" role="group" aria-label="Camera Presets">
+      <button class="camBtn on" data-cam="0">🦅 Bird's-Eye</button>
+      <button class="camBtn" data-cam="1">🏘️ Street POV</button>
+      <button class="camBtn" data-cam="2">🚙 Storm Chaser</button>
+      <button class="camBtn" data-cam="3">🌪️ Follow Twister</button>
+    </div>
+  </div>
+</div>
+
+<!-- Prominent Path Drawing Banner (shown when Draw Path mode is active) -->
+<div id="pathBanner" class="hidden" role="region" aria-label="Draw Tornado Path">
+  <span class="pathBannerPrompt">✏️ Drag across the ground to draw the tornado path</span>
+  <span id="pathLengthLabel">Path: <b>159 m</b> (40–240 m)</span>
+  <div class="pathBannerActions">
+    <button id="defaultPathBtn" class="miniBtn" title="Reset to a preset storm path">🎯 Preset Path</button>
+    <button id="clearPathBtn" class="miniBtn" title="Clear the drawn path">🧹 Clear</button>
+    <button id="pathDoneBtn" class="miniBtn done" title="Finish drawing path">✓ Done</button>
+  </div>
+</div>
+
+<!-- Left Build Inventory Drawer -->
+<aside id="assetDrawer" class="collapsed">
+  <div class="drawerHeader">
+    <div class="drawerTitleWrap">
+      <span class="drawerTitle">🔨 Build</span>
+      <span id="assetCountPill">0 / 85</span>
+    </div>
+    <div class="drawerHeaderActions">
+      <button id="buildDoneBtn" class="miniBtn done" title="Finish building &amp; return to Camera (Esc)">✓ Done</button>
+      <button id="drawerCollapseBtn" title="Close Build Drawer (Esc)" aria-label="Close Build Drawer">◀</button>
+    </div>
+  </div>
+
+  <div class="drawerToolbar">
+    <button id="toolPlaceBtn" class="subToolBtn on" title="Click ground to place selected item">➕ Place</button>
+    <button id="toolEraseBtn" class="subToolBtn" title="Click an existing item to remove it">🗑️ Erase</button>
+    <button id="rotateAssetBtn" class="subToolBtn" title="Rotate preview 45° (R)">🔄 Rotate (R)</button>
+    <button id="undoAssetBtn" class="subToolBtn" title="Undo last placement or erase">↩️ Undo</button>
+    <button id="drawPathDrawerBtn" class="subToolBtn drawPathShortcut" title="Switch to drawing the tornado path">✏️ Draw Tornado Path</button>
+  </div>
+
+  <div id="assetList" class="drawerBody"></div>
+  <div id="assetHintBar">Click to place · R rotate · Esc / Done to exit</div>
+</aside>
+
+<button id="drawerExpandTab" title="Open Build Inventory">🔨 Build</button>
+
+<!-- Toast Feedback -->
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- Bottom Control Deck -->
+<div id="deck">
+  <div id="efBox">
+    <div id="efBadge">
+      <span class="efNum" id="efNum">EF3</span>
+      <span class="efKmh" id="efKmh">245 km/h</span>
+    </div>
+    <div id="efSliderWrap">
+      <div id="efHeader">
+        <span id="efTitle">EF3 · Severe (219–266 km/h)</span>
+        <span id="efDesc">Upper walls tear away, cars &amp; cows lift into orbit, buses roll!</span>
+      </div>
+      <input type="range" id="efSlider" min="1" max="5" step="1" value="3" aria-label="Enhanced Fujita Scale EF1 to EF5" />
+      <div id="efTicks">
+        <span>EF1<br>138–178</span>
+        <span>EF2<br>179–218</span>
+        <span>EF3<br>219–266</span>
+        <span>EF4<br>267–322</span>
+        <span>EF5<br>&gt;322 km/h</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="deckActions">
+    <button class="actBtn" id="launchBtn">🌪️ Launch Tornado!</button>
+    <button class="actBtn" id="drawPathDeckBtn" title="Draw or edit the tornado path on the ground">✏️ Draw Path</button>
+    <button class="actBtn" id="slowBtn">🐢 Slow-Mo</button>
+    <button class="actBtn" id="pauseBtn">⏸️ Pause</button>
+    <button class="actBtn" id="rebuildBtn" title="Repair all damage on this exact layout">🏗️ Rebuild</button>
+    <button class="actBtn" id="newTownBtn" title="Generate a fresh town + farm layout">🎲 New Town</button>
+    <button class="actBtn" id="blankMapBtn" title="Clear buildings to build your own town">🗺️ Blank Map</button>
+  </div>
+</div>
+
+<!-- Top-Right Teacher Controls & Clean View -->
+<button id="gearBtn" title="Teacher Controls (T)">⚙️</button>
+<button id="exitCleanBtn" title="Show Controls (H or Esc)">👁️ Show Controls (H)</button>
+
+<div id="panel">
+  <h3>🍎 Teacher Controls</h3>
+  <div class="toggles">
+    <label><input type="checkbox" id="tLabels" checked /> 🏷️ 3D Labels</label>
+    <label><input type="checkbox" id="tSound" checked /> 🔊 Sound FX</label>
+    <label><input type="checkbox" id="tShake" checked /> 📳 Wind Shake</label>
+    <label><input type="checkbox" id="tLightning" checked /> ⚡ Lightning FX</label>
+  </div>
+  <div class="row">
+    <button id="fsBtn">⛶ Fullscreen</button>
+    <button id="hideBtn">🙈 Clean View (H)</button>
+  </div>
+  <div class="keys">
+    <b>Shortcuts:</b> <b>Space</b> Launch / Pause · <b>1–5</b> EF Scale · <b>R</b> Rotate Asset · <b>H</b> Clean View · <b>L</b> Labels · <b>T</b> Panel · <b>0</b> Rebuild
+  </div>
+  <details open>
+    <summary>Grade 2–5 Tornado Science Guide</summary>
+    <ul>
+      <li><b>Supercell &amp; Wall Cloud:</b> Warm moist air meets cool dry air, creating a spinning thunderstorm updraft (mesocyclone) that lowers into a rotating wall cloud.</li>
+      <li><b>Condensation Funnel:</b> Rapidly dropping pressure in the spinning core cools air into a visible cloud funnel; kicked-up dust and debris create the ground collar.</li>
+      <li><b>EF1–EF5 Scale:</b> Scientists rate tornadoes using the <b>Enhanced Fujita (EF) Scale</b> based on wind speed (<code>km/h</code>) and structural damage—compare EF1 vs. EF5 on the exact same town using <b>Rebuild</b>!</li>
+      <li><b>Storm Shelter Safety:</b> Notice how the reinforced concrete <b>Safe Shelter</b> stays standing even through an EF5 wedge tornado.</li>
+    </ul>
+  </details>
+</div>
+
+<!-- Start Splash -->
+<div id="start">
+  <div class="card">
+    <div class="emoji">🌪️</div>
+    <h1>Tornado Lab</h1>
+    <p>Build or customize a town, draw a storm path in meters, pick an EF1–EF5 tornado, and watch how structures, vehicles, trees, and storm shelters respond!</p>
+    <button id="goBtn">▶ Start Lab</button>
+    <div class="hint">Drag to orbit · Use <b>Build</b> or <b>Draw Path</b> · Press <b>H</b> for Clean View</div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
