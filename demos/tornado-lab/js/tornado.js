@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { EF_DATA, clamp, lerp, smoothstep } from './constants.js';
+import { WORLD_HALF, EF_DATA, clamp, lerp, smoothstep } from './constants.js';
 
 const MAX_DEBRIS = 850;
 const MAX_SPARKS = 180;
@@ -636,12 +636,24 @@ export class TornadoSystem {
       }
 
       p.pos.addScaledVector(p.vel, dt);
-      const floorY = this.terrain.getTerrainHeight(p.pos.x, p.pos.z) + 0.12;
-      if (p.pos.y < floorY) {
-        p.pos.y = floorY;
-        p.vel.y *= -0.25;
-        p.vel.x *= 0.72;
-        p.vel.z *= 0.72;
+      const outOfBounds = Math.abs(p.pos.x) > WORLD_HALF || Math.abs(p.pos.z) > WORLD_HALF;
+      if (outOfBounds) {
+        p.life -= dt * 2.5;
+        if (p.life <= 0) {
+          p.active = false;
+          dummy.scale.set(0, 0, 0);
+          dummy.updateMatrix();
+          this.debrisMesh.setMatrixAt(i, dummy.matrix);
+          continue;
+        }
+      } else {
+        const floorY = this.terrain.getTerrainHeight(p.pos.x, p.pos.z) + 0.12;
+        if (p.pos.y < floorY) {
+          p.pos.y = floorY;
+          p.vel.y *= -0.25;
+          p.vel.x *= 0.72;
+          p.vel.z *= 0.72;
+        }
       }
 
       p.rot.x += p.rotVel.x * dt;

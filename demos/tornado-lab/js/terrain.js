@@ -458,6 +458,7 @@ export class TerrainSystem {
         angVel: new THREE.Vector3(),
         ripped: false,
         settled: false,
+        fade: 1,
         orbitAngle: rng() * Math.PI * 2,
         orbitR: 2.5 + rng() * 4.5,
         orbitH: 3.5 + rng() * 6.5,
@@ -497,7 +498,7 @@ export class TerrainSystem {
     this.group.add(bushMesh);
   }
 
-  _writeBushMatrices(b, shakeX = 0, shakeZ = 0) {
+  _writeBushMatrices(b, shakeX = 0, shakeZ = 0, scaleMul = 1) {
     const d = this._bushDummy;
     const off = this._bushOffset;
     for (let i = 0; i < b.indices.length; i++) {
@@ -505,7 +506,7 @@ export class TerrainSystem {
       off.set(p.ox, p.oy, p.oz).applyEuler(b.rot);
       d.position.set(b.pos.x + off.x + shakeX, b.pos.y + off.y, b.pos.z + off.z + shakeZ);
       d.rotation.set(b.rot.x, b.rot.y + p.rotY, b.rot.z);
-      d.scale.set(p.sx, p.sy, p.sz);
+      d.scale.set(p.sx * scaleMul, p.sy * scaleMul, p.sz * scaleMul);
       d.updateMatrix();
       this.bushMesh.setMatrixAt(b.indices[i], d.matrix);
     }
@@ -520,6 +521,7 @@ export class TerrainSystem {
       b.angVel.set(0, 0, 0);
       b.ripped = false;
       b.settled = false;
+      b.fade = 1;
       this._writeBushMatrices(b);
     }
     this.bushMesh.instanceMatrix.needsUpdate = true;
@@ -578,27 +580,37 @@ export class TerrainSystem {
           b.rot.z += b.angVel.z * dt;
           this._writeBushMatrices(b);
           dirty = true;
-        } else if (!b.settled) {
+        } else if (!b.settled || ((Math.abs(b.pos.x) > WORLD_HALF || Math.abs(b.pos.z) > WORLD_HALF) && b.fade > 0)) {
+          b.settled = false;
           b.vel.y -= 20 * dt;
           b.pos.addScaledVector(b.vel, dt);
           b.rot.x += b.angVel.x * dt;
           b.rot.y += b.angVel.y * dt;
           b.rot.z += b.angVel.z * dt;
 
-          const minY = this.getTerrainHeight(b.pos.x, b.pos.z) + 0.24;
-          if (b.pos.y <= minY) {
-            b.pos.y = minY;
-            if (Math.abs(b.vel.y) > 4.0) {
-              b.vel.y *= -0.25;
-              b.vel.x *= 0.55;
-              b.vel.z *= 0.55;
-            } else {
-              b.vel.set(0, 0, 0);
-              b.angVel.set(0, 0, 0);
+          const outOfBounds = Math.abs(b.pos.x) > WORLD_HALF || Math.abs(b.pos.z) > WORLD_HALF;
+          if (outOfBounds) {
+            b.fade = Math.max(0, b.fade - dt * 1.4);
+            this._writeBushMatrices(b, 0, 0, b.fade);
+            if (b.fade <= 0) {
               b.settled = true;
             }
+          } else {
+            const minY = this.getTerrainHeight(b.pos.x, b.pos.z) + 0.24;
+            if (b.pos.y <= minY) {
+              b.pos.y = minY;
+              if (Math.abs(b.vel.y) > 4.0) {
+                b.vel.y *= -0.25;
+                b.vel.x *= 0.55;
+                b.vel.z *= 0.55;
+              } else {
+                b.vel.set(0, 0, 0);
+                b.angVel.set(0, 0, 0);
+                b.settled = true;
+              }
+            }
+            this._writeBushMatrices(b);
           }
-          this._writeBushMatrices(b);
           dirty = true;
         }
       }

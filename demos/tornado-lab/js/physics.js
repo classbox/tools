@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { EF_DATA, clamp, lerp, smoothstep } from './constants.js';
+import { WORLD_HALF, EF_DATA, clamp, lerp, smoothstep } from './constants.js';
 
 /**
  * Orchestrates the Tornado lifecycle and physical EF1-EF5 destruction:
@@ -42,14 +42,70 @@ export class SimulationEngine {
     this.efLevel = clamp(Math.round(ef), 1, 5);
   }
 
+  _isOutOfBounds(pos) {
+    return Math.abs(pos.x) > WORLD_HALF || Math.abs(pos.z) > WORLD_HALF;
+  }
+
+  _applyFade(obj, alpha) {
+    if (!obj) return;
+    if (!obj.userData._fadeMaterials) {
+      const entries = [];
+      const isOwned = Boolean(obj.userData.ownedSlab);
+      obj.traverse((c) => {
+        if (!c.isMesh || !c.material) return;
+        c.castShadow = false;
+        if (Array.isArray(c.material)) {
+          const mats = isOwned ? c.material : c.material.map((m) => m.clone());
+          if (!isOwned) c.material = mats;
+          for (const m of mats) {
+            entries.push({ mat: m, baseOpacity: m.opacity ?? 1 });
+          }
+        } else {
+          const m = isOwned ? c.material : c.material.clone();
+          if (!isOwned) c.material = m;
+          entries.push({ mat: m, baseOpacity: m.opacity ?? 1 });
+        }
+      });
+      obj.userData._fadeMaterials = entries;
+      if (!isOwned) {
+        obj.userData._ownsClonedFadeMats = true;
+      }
+    }
+
+    const clamped = clamp(alpha, 0, 1);
+    const depthWrite = clamped > 0.5;
+    for (const entry of obj.userData._fadeMaterials) {
+      entry.mat.transparent = true;
+      entry.mat.opacity = entry.baseOpacity * clamped;
+      entry.mat.depthWrite = depthWrite;
+    }
+  }
+
+  _disposeFadeMaterials(obj) {
+    if (!obj || !obj.userData._ownsClonedFadeMats || !obj.userData._fadeMaterials) return;
+    for (const entry of obj.userData._fadeMaterials) {
+      entry.mat.dispose();
+    }
+    obj.userData._fadeMaterials = null;
+    obj.userData._ownsClonedFadeMats = false;
+  }
+
   clearDetached() {
     while (this.detachedGroup.children.length > 0) {
       const ch = this.detachedGroup.children.pop();
       if (ch.userData.ownedSlab) {
         ch.traverse((c) => {
           if (c.geometry) c.geometry.dispose();
-          if (c.material) c.material.dispose();
+          if (c.material) {
+            if (Array.isArray(c.material)) {
+              for (const m of c.material) m.dispose();
+            } else {
+              c.material.dispose();
+            }
+          }
         });
+      } else {
+        this._disposeFadeMaterials(ch);
       }
     }
     this.detachedBodies = [];
@@ -373,7 +429,8 @@ export class SimulationEngine {
     const ef = EF_DATA[this.efLevel] || EF_DATA[3];
     const maxR = ef.influenceR * 1.35;
 
-    for (const b of this.detachedBodies) {
+    for (let i = this.detachedBodies.length - 1; i >= 0; i--) {
+      const b = this.detachedBodies[i];
       const dist = Math.hypot(
         b.mesh.position.x - this.tornado.funnelPos.x,
         b.mesh.position.z - this.tornado.funnelPos.z
@@ -394,24 +451,52 @@ export class SimulationEngine {
         b.mesh.rotation.x += b.angVel.x * dt;
         b.mesh.rotation.y += b.angVel.y * dt;
         b.mesh.rotation.z += b.angVel.z * dt;
-      } else if (!b.settled) {
-        b.vel.y -= 21 * dt;
-        b.mesh.position.addScaledVector(b.vel, dt);
-        b.mesh.rotation.x += b.angVel.x * dt;
-        b.mesh.rotation.y += b.angVel.y * dt;
-        b.mesh.rotation.z += b.angVel.z * dt;
+      } else {
+        const outOfBounds = this._isOutOfBounds(b.mesh.position);
+        if (!b.settled || outOfBounds) {
+          b.settled = false;
+          b.vel.y -= 21 * dt;
+          b.mesh.position.addScaledVector(b.vel, dt);
+          b.mesh.rotation.x += b.angVel.x * dt;
+          b.mesh.rotation.y += b.angVel.y * dt;
+          b.mesh.rotation.z += b.angVel.z * dt;
 
-        const minY = this.terrain.getTerrainHeight(b.mesh.position.x, b.mesh.position.z) + b.clearR;
-        if (b.mesh.position.y <= minY) {
-          b.mesh.position.y = minY;
-          if (Math.abs(b.vel.y) > 4.2) {
-            b.vel.y *= -0.26;
-            b.vel.x *= 0.55;
-            b.vel.z *= 0.55;
+          if (outOfBounds) {
+            b.fade = (b.fade ?? 1) - dt * 1.35;
+            this._applyFade(b.mesh, b.fade);
+            if (b.fade <= 0) {
+              b.mesh.visible = false;
+              this.detachedGroup.remove(b.mesh);
+              if (b.mesh.userData.ownedSlab) {
+                b.mesh.traverse((c) => {
+                  if (c.geometry) c.geometry.dispose();
+                  if (c.material) {
+                    if (Array.isArray(c.material)) {
+                      for (const m of c.material) m.dispose();
+                    } else {
+                      c.material.dispose();
+                    }
+                  }
+                });
+              } else {
+                this._disposeFadeMaterials(b.mesh);
+              }
+              this.detachedBodies.splice(i, 1);
+            }
           } else {
-            b.vel.set(0, 0, 0);
-            b.angVel.set(0, 0, 0);
-            b.settled = true;
+            const minY = this.terrain.getTerrainHeight(b.mesh.position.x, b.mesh.position.z) + b.clearR;
+            if (b.mesh.position.y <= minY) {
+              b.mesh.position.y = minY;
+              if (Math.abs(b.vel.y) > 4.2) {
+                b.vel.y *= -0.26;
+                b.vel.x *= 0.55;
+                b.vel.z *= 0.55;
+              } else {
+                b.vel.set(0, 0, 0);
+                b.angVel.set(0, 0, 0);
+                b.settled = true;
+              }
+            }
           }
         }
       }
@@ -423,6 +508,7 @@ export class SimulationEngine {
     const funnelActive = this.tornado.visible && this.tornado.touchdown > 0.2;
 
     for (const seg of this.town.fences) {
+      if (seg.fadedOut) continue;
       if (seg.broken) {
         this._stepDynamicObject(seg.root, seg, dt, 14);
         continue;
@@ -440,6 +526,7 @@ export class SimulationEngine {
     }
 
     for (const a of this.town.assets) {
+      if (a.fadedOut) continue;
       if (a.airborne) {
         this._stepAirborneAsset(a, dt);
         continue;
@@ -677,6 +764,17 @@ export class SimulationEngine {
     }
   }
 
+  _transitionOffEdge(a, wind) {
+    a.airborne = true;
+    a.settled = false;
+    a.vel.set(wind.vec.x * 0.5, 0, wind.vec.z * 0.5);
+    a.angVel.set(
+      (Math.random() - 0.5) * 4,
+      (Math.random() - 0.5) * 4,
+      (Math.random() - 0.5) * 4
+    );
+  }
+
   _damageCar(a, ef, wind, dt) {
     if (ef >= 2 && wind.norm > 0.38) {
       if (a.damageStage === 0) {
@@ -687,6 +785,10 @@ export class SimulationEngine {
         a.root.position.x += wind.vec.x * dt * 0.55;
         a.root.position.z += wind.vec.z * dt * 0.55;
         a.root.rotation.y += dt * 3.5;
+        if (this._isOutOfBounds(a.root.position)) {
+          this._transitionOffEdge(a, wind);
+          return;
+        }
         this.enforceTerrainClearance(a);
       }
     }
@@ -746,6 +848,10 @@ export class SimulationEngine {
         a.root.position.z += wind.vec.z * dt * 0.42;
         a.root.rotation.x += dt * 4.2;
         a.root.rotation.y += dt * 1.8;
+        if (this._isOutOfBounds(a.root.position)) {
+          this._transitionOffEdge(a, wind);
+          return;
+        }
         this.enforceTerrainClearance(a);
       }
     }
@@ -773,6 +879,10 @@ export class SimulationEngine {
       a.root.position.z += wind.vec.z * dt * 1.45;
       a.root.rotation.z -= dt * 6.5;
       a.root.rotation.y += dt * 2.5;
+      if (this._isOutOfBounds(a.root.position)) {
+        this._transitionOffEdge(a, wind);
+        return;
+      }
       this.enforceTerrainClearance(a);
       if (ef >= 2 && wind.norm > 0.5) {
         this._launchIntoOrbit(a, wind);
@@ -867,6 +977,7 @@ export class SimulationEngine {
   }
 
   enforceTerrainClearance(a) {
+    if (this._isOutOfBounds(a.root.position)) return;
     const c = a.localCenter;
     const h = a.localHalf;
     if (!c || !h) return;
@@ -904,6 +1015,7 @@ export class SimulationEngine {
   }
 
   _stepAirborneAsset(a, dt) {
+    if (a.fadedOut) return;
     const funnelActive = this.tornado.visible && this.tornado.touchdown > 0.3;
     const dist = Math.hypot(
       a.root.position.x - this.tornado.funnelPos.x,
@@ -930,33 +1042,52 @@ export class SimulationEngine {
       a.root.rotation.y += a.angVel.y * dt;
       a.root.rotation.z += a.angVel.z * dt;
       this.enforceTerrainClearance(a);
-    } else if (!a.settled) {
-      a.vel.y -= 20 * dt;
-      a.root.position.addScaledVector(a.vel, dt);
-      a.root.rotation.x += a.angVel.x * dt;
-      a.root.rotation.y += a.angVel.y * dt;
-      a.root.rotation.z += a.angVel.z * dt;
+    } else {
+      const outOfBounds = this._isOutOfBounds(a.root.position);
+      if (!a.settled || outOfBounds) {
+        a.settled = false;
+        a.vel.y -= 20 * dt;
+        a.root.position.addScaledVector(a.vel, dt);
+        a.root.rotation.x += a.angVel.x * dt;
+        a.root.rotation.y += a.angVel.y * dt;
+        a.root.rotation.z += a.angVel.z * dt;
 
-      const prevY = a.root.position.y;
-      this.enforceTerrainClearance(a);
-      if (a.root.position.y > prevY + 0.001) {
-        if (Math.abs(a.vel.y) > 4.5) {
-          a.vel.y *= -0.25;
-          a.vel.x *= 0.55;
-          a.vel.z *= 0.55;
+        if (outOfBounds) {
+          a.fade = (a.fade ?? 1) - dt * 1.35;
+          this._applyFade(a.root, a.fade);
+          if (a.fade <= 0) {
+            a.root.visible = false;
+            a.fadedOut = true;
+            a.settled = true;
+            this._disposeFadeMaterials(a.root);
+          }
         } else {
-          a.vel.set(0, 0, 0);
-          a.angVel.set(0, 0, 0);
-          a.settled = true;
+          const prevY = a.root.position.y;
+          this.enforceTerrainClearance(a);
+          if (a.root.position.y > prevY + 0.001) {
+            if (Math.abs(a.vel.y) > 4.5) {
+              a.vel.y *= -0.25;
+              a.vel.x *= 0.55;
+              a.vel.z *= 0.55;
+            } else {
+              a.vel.set(0, 0, 0);
+              a.angVel.set(0, 0, 0);
+              a.settled = true;
+            }
+          }
         }
       }
     }
   }
 
   _stepDynamicObject(obj, state, dt, grav = 16) {
-    const minY = this.terrain.getTerrainHeight(obj.position.x, obj.position.z) + 0.42;
-    if (obj.position.y <= minY && state.vel.y <= 0) {
-      return;
+    if (state.fadedOut) return;
+    const outOfBounds = this._isOutOfBounds(obj.position);
+    if (!outOfBounds) {
+      const minY = this.terrain.getTerrainHeight(obj.position.x, obj.position.z) + 0.42;
+      if (obj.position.y <= minY && state.vel.y <= 0) {
+        return;
+      }
     }
     state.vel.y -= grav * dt;
     obj.position.addScaledVector(state.vel, dt);
@@ -964,11 +1095,21 @@ export class SimulationEngine {
     obj.rotation.y += state.angVel.y * dt;
     obj.rotation.z += state.angVel.z * dt;
 
-    const gy = this.terrain.getTerrainHeight(obj.position.x, obj.position.z) + 0.42;
-    if (obj.position.y < gy) {
-      obj.position.y = gy;
-      state.vel.set(0, 0, 0);
-      state.angVel.set(0, 0, 0);
+    if (outOfBounds) {
+      state.fade = (state.fade ?? 1) - dt * 1.35;
+      this._applyFade(obj, state.fade);
+      if (state.fade <= 0) {
+        obj.visible = false;
+        state.fadedOut = true;
+        this._disposeFadeMaterials(obj);
+      }
+    } else {
+      const gy = this.terrain.getTerrainHeight(obj.position.x, obj.position.z) + 0.42;
+      if (obj.position.y < gy) {
+        obj.position.y = gy;
+        state.vel.set(0, 0, 0);
+        state.angVel.set(0, 0, 0);
+      }
     }
   }
 }

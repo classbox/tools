@@ -217,6 +217,8 @@ export function createAssetInstance(type, variant = 0) {
     // 3D CSS2D Label ("Safe Shelter")
     const lblDiv = document.createElement('div');
     lblDiv.className = 'lbl3d safe';
+    lblDiv.dataset.shelterId = String(id);
+    lblDiv.style.pointerEvents = 'auto';
     lblDiv.textContent = '🛡️ Safe Shelter';
     const labelObj = new CSS2DObject(lblDiv);
     labelObj.position.set(0, 2.45, 0);

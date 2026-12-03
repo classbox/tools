@@ -65,6 +65,14 @@ html, body {
   background: rgba(8, 48, 28, 0.92);
   color: #bbf7d0;
   box-shadow: 0 0 14px rgba(74, 222, 128, 0.45);
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.lbl3d.safe:active {
+  filter: brightness(1.18);
 }
 
 /* Brief EF-proportional touchdown callout pill */
@@ -902,4 +910,25 @@ body.clean #exitCleanBtn {
   #efSliderWrap {
     min-width: 200px;
   }
+}
+
+/* ---------- Cutscene Fade Overlay & Hidden HUD ---------- */
+#cutsceneFade {
+  position: fixed;
+  inset: 0;
+  background: #050712;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 999;
+}
+
+body.cutscene-active #topHud,
+body.cutscene-active #bottomDock,
+body.cutscene-active #assetDrawer,
+body.cutscene-active #pathBanner,
+body.cutscene-active #labels,
+body.cutscene-active #panel {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.35s ease;
 }

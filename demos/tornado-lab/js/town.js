@@ -111,12 +111,22 @@ export class TownManager {
     return true;
   }
 
+  _disposeClonedFadeMaterials(obj) {
+    if (!obj || !obj.userData._ownsClonedFadeMats || !obj.userData._fadeMaterials) return;
+    for (const entry of obj.userData._fadeMaterials) {
+      entry.mat.dispose();
+    }
+    obj.userData._fadeMaterials = null;
+    obj.userData._ownsClonedFadeMats = false;
+  }
+
   _clearSceneAssets() {
     this.terrain.resetBushes();
     for (const a of this.assets) {
       if (a.parts.labelObj && a.parts.labelObj.element) {
         a.parts.labelObj.element.remove();
       }
+      this._disposeClonedFadeMaterials(a.root);
       this.assetGroup.remove(a.root);
     }
     this.assets = [];
@@ -127,6 +137,7 @@ export class TownManager {
     }
     while (this.fenceGroup.children.length > 0) {
       const ch = this.fenceGroup.children.pop();
+      this._disposeClonedFadeMaterials(ch);
       ch.traverse((c) => {
         if (c.geometry) c.geometry.dispose();
       });

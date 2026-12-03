@@ -22,6 +22,7 @@ import { TownManager } from './town.js';
 import { PathSystem } from './path.js';
 import { TornadoSystem } from './tornado.js';
 import { SimulationEngine } from './physics.js';
+import { GamingCaveEasterEgg } from './easter-egg.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
@@ -92,6 +93,28 @@ const sim = new SimulationEngine({
   tornado,
   audio,
   onPhaseChange: updateLaunchButtonState,
+});
+
+const easterEgg = new GamingCaveEasterEgg({
+  camera,
+  controls,
+  sim,
+  audio,
+  fadeEl: $('#cutsceneFade'),
+});
+
+// Delegated click handler on Safe Shelter 3D pill (5 quick clicks -> Gaming Cave easter egg)
+$('#labels').addEventListener('click', (e) => {
+  const safePill = e.target.closest('.lbl3d.safe');
+  if (!safePill) return;
+  e.stopPropagation();
+  const shelterId = Number(safePill.dataset.shelterId);
+  const shelter =
+    town.assets.find((a) => a.type === 'storm_shelter' && a.id === shelterId) ||
+    town.assets.find((a) => a.type === 'storm_shelter');
+  if (shelter) {
+    easterEgg.registerShelterClick(shelter);
+  }
 });
 
 // Load initial Pre-built Small Town + Farm Outskirts
@@ -597,6 +620,10 @@ $('#hideBtn').addEventListener('click', () => toggleCleanView(true));
 $('#exitCleanBtn').addEventListener('click', () => toggleCleanView(false));
 
 window.addEventListener('keydown', (e) => {
+  if (easterEgg.isActive()) {
+    if (e.key === 'Escape') easterEgg.requestExit();
+    return;
+  }
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
 
   if (e.code === 'Space') {
@@ -635,6 +662,7 @@ window.addEventListener('resize', () => {
   labelRenderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
   bloom.setSize(Math.max(1, Math.floor(innerWidth * 0.5)), Math.max(1, Math.floor(innerHeight * 0.5)));
+  easterEgg.resize(innerWidth, innerHeight);
 });
 
 let lastTime = performance.now();
@@ -652,6 +680,18 @@ function animate(now) {
   const rawDt = Math.max(0, Math.min(0.05, (now - lastTime) / 1000));
   lastTime = now;
   elapsed += rawDt;
+
+  if (easterEgg.isActive()) {
+    const renderCave = easterEgg.update(rawDt);
+    if (renderCave) {
+      easterEgg.render(renderer);
+    } else {
+      camera.updateMatrixWorld();
+      composer.render();
+      labelRenderer.render(scene, camera);
+    }
+    return;
+  }
 
   if (camTween) {
     camTween.t = Math.min(1, camTween.t + rawDt / camTween.dur);
